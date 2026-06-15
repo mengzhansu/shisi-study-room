@@ -94,6 +94,7 @@ body{font-family:'PingFang SC','Microsoft YaHei',sans-serif;overflow:hidden;heig
 .toast2{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);padding:8px 18px;border-radius:16px;background:rgba(0,0,0,.82);color:#fff;font-weight:600;z-index:200;font-size:.8em;animation:ti .3s ease-out,to .3s ease-in 2s forwards;pointer-events:none}
 @keyframes ti{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}@keyframes to{to{opacity:0;transform:translateX(-50%) translateY(-6px)}}
 .nf2{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#ffd89b;padding:8px 20px;border-radius:18px;font-weight:600;z-index:200;font-size:.8em;animation:ni .4s ease-out,no .4s ease-in 2.8s forwards;pointer-events:none}
+@keyframes floatIcon{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
 @keyframes ni{from{opacity:0;transform:translateX(-50%) translateY(-30px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}@keyframes no{to{opacity:0;transform:translateX(-50%) translateY(-12px)}}
 </style>
 </head>
@@ -205,7 +206,7 @@ function setupM(gltf){
 
 // THREE.JS — outdoor scene
 let scene,camera,renderer,controls,pg2=null,mixer,clock=new T.Clock();
-let at='idle',atg=null,fm=[],md=null,mh=false,placedObjects=[];
+let at='idle',atg=null,fm=[],md=null,mh=false,placedIcons=[];
 const c3=document.getElementById('canvas3d');
 
 function i3(){
@@ -286,22 +287,30 @@ function ua(){const h=(S.tsm/60).toFixed(1);$('#th').textContent=h;$('#ts').text
 function uf(){$('#fb').textContent=S.tr;$('#fbd').textContent=S.inv.filter(x=>x.c==='drink').length;$('#fbt').textContent=S.inv.filter(x=>x.c==='toy').length;$('#fbh').textContent=S.inv.filter(x=>x.c==='house').length}
 
 function placeInScene(item){
-  // Remove old housing objects (only keep latest 3)
-  while(placedObjects.length>=3){const old=placedObjects.shift();scene.remove(old);}
-  // Build a simple 3D object representing the item
-  const g=new T.Group();
-  const colorMap={food:0xff9944,drink:0x5599dd,toy:0xffcc44,house:0xaa66dd};
-  const color=colorMap[item.c]||0xaaaaaa;
-  const base=new T.Mesh(new T.CylinderGeometry(0.15,0.18,0.06,12),new T.MeshStandardMaterial({color,roughness:0.5}));
-  base.position.y=0.03;g.add(base);
-  const body=new T.Mesh(new T.SphereGeometry(0.12,12,8),new T.MeshStandardMaterial({color,roughness:0.5}));
-  body.position.y=0.14;g.add(body);
-  // Position near pet but not on top of it
+  // Remove oldest icons (keep max 5)
+  while(placedIcons.length>=5){const old=placedIcons.shift();old.el.remove();}
+  // Create a floating emoji icon in the HUD layer
+  const el=document.createElement('div');
+  el.style.cssText='position:absolute;font-size:2.2em;pointer-events:none;z-index:15;transition:opacity 0.3s;animation:floatIcon 2s ease-in-out infinite;';
+  el.textContent=item.e2||'🎁';
+  document.getElementById('hud').appendChild(el);
+  // Position near pet
   const o=pg2;const bx=o?o.position.x:0,bz=o?o.position.z:0;
-  g.position.set(bx+(Math.random()-0.5)*1.5+1,0.01,bz+(Math.random()-0.5)*1.5);
-  scene.add(g);placedObjects.push(g);
-  // Pet walks to it
-  atg=g.position.clone();at='walk';
+  placedIcons.push({el,item,x:bx+(Math.random()-0.5)*2+1,z:bz+(Math.random()-0.5)*2,life:15});
+  // Walk pet toward it
+  atg=new T.Vector3(placedIcons[placedIcons.length-1].x,0,placedIcons[placedIcons.length-1].z);at='walk';
+}
+// Update icon positions in animate loop
+function updateIconPositions(){
+  const w=c3.clientWidth,h=c3.clientHeight;
+  placedIcons.forEach((pi,i)=>{
+    const pos=new T.Vector3(pi.x,0.6,pi.z).project(camera);
+    pi.el.style.left=((pos.x*0.5+0.5)*w)+'px';
+    pi.el.style.top=((-pos.y*0.5+0.5)*h)+'px';
+    pi.life-=0.016;
+    if(pi.life<=2)pi.el.style.opacity=(pi.life/2);
+    if(pi.life<=0){pi.el.remove();placedIcons.splice(i,1);}
+  });
 }
 function act(cat){
   const items=S.inv.filter(x=>x.c===cat);
@@ -326,6 +335,7 @@ function animate(){
   if(atg){const dx=atg.x-pg2.position.x,dz=atg.z-pg2.position.z,dist=Math.sqrt(dx*dx+dz*dz);
     if(dist<.06){if(!mh){pg2.position.x=atg.x;pg2.position.z=atg.z;atg=null;if(at==='walk'){at='eat';setTimeout(()=>{at='idle';eatFood()},2500)}}else at='idle'}
     else{const s=mh?.85:1.2;pg2.position.x+=dx/dist*s*dt;pg2.position.z+=dz/dist*s*dt;pg2.rotation.y=Math.atan2(dx,dz);at='walk'}}
+  updateIconPositions();
   renderer.render(scene,camera);
 }
 
