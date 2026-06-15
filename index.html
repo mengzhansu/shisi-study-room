@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>时饲自习室</title>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'PingFang SC','Microsoft YaHei',sans-serif;overflow:hidden;height:100vh;width:100vw;background:#000}
+#canvas3d{position:fixed;inset:0;z-index:1}
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+#hud>*{pointer-events:auto}
+
+/* Top bar */
+.topbar{position:absolute;top:0;left:0;right:0;height:50px;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;backdrop-filter:blur(6px)}
+.topbar h1{font-size:1.15em;letter-spacing:2px;font-weight:700}
+.ts{display:flex;gap:16px}.tsi{text-align:center;font-size:.65em;opacity:.8}
+.tsi .n{font-size:1.15em;font-weight:700;color:#ffd89b;display:block;line-height:1.1}
+
+/* Bottom bar */
+.bottombar{position:absolute;bottom:0;left:0;right:0;height:82px;background:rgba(0,0,0,.55);display:flex;align-items:center;padding:0 16px;gap:8px;backdrop-filter:blur(6px);color:#fff}
+.timer-w{position:relative;width:56px;height:56px;flex-shrink:0}
+.timer-svg{transform:rotate(-90deg);width:56px;height:56px}
+.timer-svg .bg{fill:none;stroke:rgba(255,255,255,.12);stroke-width:4}
+.timer-svg .fg{fill:none;stroke:#ffd89b;stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .4s}
+.tc2{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#ffd89b}
+.tc2 .m{font-size:.95em;font-weight:700;line-height:1}.tc2 .s{font-size:.5em;opacity:.7}
+
+.btn{padding:6px 12px;border:none;border-radius:16px;font-weight:600;cursor:pointer;font-family:inherit;letter-spacing:1px;transition:all .2s;font-size:.72em;white-space:nowrap}.btn:active{transform:scale(.94)}
+.btn-go{background:linear-gradient(135deg,#e8835e,#d4654a);color:#fff}
+.btn-pause{background:linear-gradient(135deg,#f0c040,#dda820);color:#333}
+.btn-f{color:#fff;display:flex;align-items:center;gap:3px;font-size:.7em;padding:5px 10px}
+.btn-f.f0{background:rgba(232,131,94,.7)}.btn-f.f1{background:rgba(91,155,213,.7)}.btn-f.f2{background:rgba(240,160,64,.7)}.btn-f.f3{background:rgba(155,111,212,.7)}
+.btn-f .b{background:rgba(0,0,0,.2);border-radius:50%;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:.7em}
+.btn-gh{background:transparent;color:#ccc;border:1px solid rgba(255,255,255,.2);font-size:.68em;padding:5px 10px}
+.sep{width:1px;height:22px;background:rgba(255,255,255,.1);margin:0 2px}
+.inf{color:#aaa;font-size:.7em;text-align:center;line-height:1.3}.inf strong{color:#ffd89b}
+
+/* Pet info card */
+.pet-card{position:absolute;bottom:100px;left:16px;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);border-radius:14px;padding:10px 14px;color:#fff;font-size:.78em;max-width:280px}
+.pet-card .pn{font-weight:700;font-size:1em;display:flex;align-items:center;gap:6px}
+.pet-card .pq{font-size:.7em;opacity:.5;font-style:italic;margin-top:2px}
+.pet-card .ps{display:flex;gap:8px;margin-top:5px;font-size:.82em}
+.sbm{width:35px;height:3px;background:rgba(255,255,255,.2);border-radius:2px;margin-top:1px;overflow:hidden}
+.sbmf{height:100%;border-radius:2px;transition:width 1s}
+.sbmf.ha{background:#f59e0b}.sbmf.hu{background:#ef4444}.sbmf.en{background:#3b82f6}
+.heart{position:absolute;pointer-events:none;z-index:20;font-size:22px;animation:hu 1.8s ease-out forwards}
+@keyframes hu{0%{transform:translateY(0) scale(.5);opacity:1}50%{transform:translateY(-35px) scale(1.15);opacity:.85}100%{transform:translateY(-85px) scale(.2);opacity:0}}
+
+/* Panels */
+.panel{position:absolute;top:50px;bottom:82px;width:300px;background:rgba(20,12,8,.92);backdrop-filter:blur(12px);z-index:20;transition:transform .35s cubic-bezier(.4,0,.2,1);overflow-y:auto;color:#f5e6d3;padding:14px}
+.panel.l{left:0;transform:translateX(-100%)}.panel.r{right:0;transform:translateX(100%)}
+.panel.open{transform:translateX(0)}
+.panel h2{font-size:.95em;letter-spacing:2px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.1)}
+.panel::-webkit-scrollbar{width:3px}.panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+
+.pt{position:absolute;top:50%;transform:translateY(-50%);z-index:21;background:rgba(0,0,0,.5);color:#fff;border:none;width:24px;height:50px;cursor:pointer;font-size:1em;display:flex;align-items:center;justify-content:center;transition:all .3s}
+.pt.l{left:0;border-radius:0 5px 5px 0}.pt.r{right:0;border-radius:5px 0 0 5px}
+.panel.open+.pt.l{left:300px}.panel.open+.pt.r{right:300px}
+
+.rc2{background:rgba(255,255,255,.05);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer;transition:all .2s;border:1px solid transparent}
+.rc2:hover{background:rgba(255,255,255,.1)}.rc2 .rn{font-weight:700;font-size:.85em}.rc2 .rd{font-size:.7em;opacity:.45;margin-top:2px}.rc2 .rf{display:flex;justify-content:space-between;margin-top:4px;font-size:.65em;opacity:.35}
+.rbdg{background:#ffd89b;color:#333;padding:1px 7px;border-radius:7px;font-size:.65em;font-weight:700}
+
+.scw{display:flex;gap:3px;margin-bottom:8px;flex-wrap:wrap}
+.scb{font-size:.72em;padding:4px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:transparent;color:rgba(255,255,255,.5);cursor:pointer;font-family:inherit;transition:all .2s}
+.scb.active{background:#e8835e;color:#fff;border-color:#e8835e}
+.sg2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.si2{background:rgba(255,255,255,.04);border-radius:6px;padding:7px;text-align:center;cursor:pointer;transition:all .2s}.si2:hover{background:rgba(255,255,255,.08)}.si2 .em{font-size:1.3em}.si2 .nm{font-weight:600;font-size:.7em;margin-top:2px}.si2 .pr{font-size:.65em;color:#ffd89b;margin-top:1px}.si2.owned{opacity:.3;pointer-events:none}
+
+.psec{text-align:center;margin-bottom:12px}.pav{font-size:2.8em}.pnm{font-size:1em;font-weight:700;margin-top:3px}.plv{font-size:.72em;opacity:.5;margin-top:1px}
+.lbar{height:4px;background:rgba(255,255,255,.08);border-radius:2px;margin:4px auto;max-width:160px;overflow:hidden}.lbar-f{height:100%;background:#ffd89b;border-radius:2px;transition:width .5s}
+
+.todo-r{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.78em}
+.tc{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.55em;flex-shrink:0}.tc.done{background:#7bab7b;border-color:#7bab7b;color:#fff}
+
+.login-o{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:100;display:flex;align-items:center;justify-content:center}
+.login-c{background:#fff;border-radius:18px;padding:28px 24px;width:360px;max-width:90vw;text-align:center;color:#333}
+.login-c h2{font-size:1.3em;margin-bottom:4px}.login-c .su{font-size:.78em;color:#999;margin-bottom:16px}
+.login-c input{width:100%;padding:10px;border:2px solid #e0d8d0;border-radius:10px;font-size:1em;font-family:inherit;margin-bottom:8px;text-align:center}.login-c input:focus{outline:none;border-color:#e8835e}
+.login-c .sr{display:flex;gap:8px}.login-c .sr input{flex:1}
+.sms-btn{padding:8px 12px;border:none;border-radius:10px;background:#e8835e;color:#fff;font-weight:600;cursor:pointer;font-family:inherit;font-size:.8em;white-space:nowrap}.sms-btn:disabled{background:#ccc}
+.login-btn{width:100%;padding:10px;border:none;border-radius:10px;background:#e8835e;color:#fff;font-weight:700;font-size:1em;cursor:pointer;font-family:inherit;margin-top:4px;letter-spacing:2px}.login-btn:disabled{background:#ccc}
+
+.ps-o{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100;display:flex;align-items:center;justify-content:center}
+.ps-c{background:#fff;border-radius:18px;padding:22px 18px;width:700px;max-width:95vw;max-height:82vh;overflow-y:auto;text-align:center;color:#333}
+.ps-c h2{font-size:1.15em;margin-bottom:2px}.ps-c .su{font-size:.75em;color:#999;margin-bottom:4px}
+.sl2{font-size:.8em;font-weight:700;margin:10px 0 4px;padding:2px 10px;border-radius:8px;display:inline-block}.sl2.cat{background:#fff0f0;color:#e8835e}.sl2.dog{background:#f0f4ff;color:#5b8def}
+.pg2{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:6px}
+.po2{cursor:pointer;border:3px solid #e8e0d8;border-radius:10px;padding:10px 6px;transition:all .25s;text-align:center}.po2:hover{border-color:#d4a574;background:#fff8f0;transform:translateY(-2px)}.po2.sel{border-color:#e8835e;background:#fff3ee}.po2 .em{font-size:2.2em}.po2 .br{font-weight:700;font-size:.8em;margin-top:2px}.po2 .qt{font-size:.62em;opacity:.4;margin-top:2px;font-style:italic}
+.ps-confirm{width:100%;padding:11px;border:none;border-radius:12px;background:#e8835e;color:#fff;font-weight:700;font-size:.95em;cursor:pointer;font-family:inherit;margin-top:10px;letter-spacing:2px}.ps-confirm:disabled{background:#ccc}
+
+.toast2{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);padding:8px 18px;border-radius:16px;background:rgba(0,0,0,.82);color:#fff;font-weight:600;z-index:200;font-size:.8em;animation:ti .3s ease-out,to .3s ease-in 2s forwards;pointer-events:none}
+@keyframes ti{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}@keyframes to{to{opacity:0;transform:translateX(-50%) translateY(-6px)}}
+.nf2{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#ffd89b;padding:8px 20px;border-radius:18px;font-weight:600;z-index:200;font-size:.8em;animation:ni .4s ease-out,no .4s ease-in 2.8s forwards;pointer-events:none}
+@keyframes ni{from{opacity:0;transform:translateX(-50%) translateY(-30px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}@keyframes no{to{opacity:0;transform:translateX(-50%) translateY(-12px)}}
+</style>
+</head>
+<body>
+<div id="canvas3d"></div>
+<div id="hud">
+  <div class="topbar"><div><h1>🏠 时饲自习室</h1></div><div class="ts"><div class="tsi"><span class="n" id="th">0.0</span>小时</div><div class="tsi"><span class="n" id="ts">0</span>完成</div><div class="tsi"><span class="n" id="tc">0</span>🪙</div><div class="tsi"><span class="n" id="tl">Lv.1</span></div></div></div>
+  <div class="pet-card" id="pc"><div class="pn" id="pn"></div><div class="pq" id="pq"></div><div class="ps"><span>😊<span id="ph">70</span><div class="sbm"><div class="sbmf ha" id="phb" style="width:70%"></div></div></span><span>🍖<span id="pu">80</span><div class="sbm"><div class="sbmf hu" id="pub" style="width:80%"></div></div></span><span>⚡<span id="pe">70</span><div class="sbm"><div class="sbmf en" id="peb" style="width:70%"></div></div></span></div></div>
+  <div class="panel l" id="lp"><h2 id="lpt">🏠自习室</h2><div style="display:flex;gap:4px;margin-bottom:10px"><button class="btn btn-go btn-sm" onclick="slv('rooms')" style="flex:1">🌍公共</button><button class="btn btn-gh btn-sm" onclick="slv('my')" style="flex:1">🏠我的</button><button class="btn btn-gh btn-sm" onclick="slv('todos')">📋</button></div><button class="btn btn-go btn-sm" onclick="cr()" style="width:100%;margin-bottom:8px">✨创建自习室</button><div id="ll"></div></div>
+  <div class="panel r" id="rp"><h2 id="rpt">🛍️商城</h2><div style="display:flex;gap:4px;margin-bottom:8px"><button class="btn btn-gh btn-sm" onclick="svr('shop')" style="flex:1">🛍️商城</button><button class="btn btn-gh btn-sm" onclick="svr('pf')" style="flex:1">👤我的</button></div><div class="scw" id="scs"></div><div class="sg2" id="sg"></div><div id="pc2"></div></div>
+  <button class="pt l" onclick="tp('l')">›</button><button class="pt r" onclick="tp('r')">‹</button>
+  <div class="bottombar">
+    <div class="timer-w"><svg class="timer-svg" viewBox="0 0 56 56"><circle class="bg" cx="28" cy="28" r="24"/><circle class="fg" id="tfg" cx="28" cy="28" r="24" stroke-dasharray="150.8" stroke-dashoffset="0"/></svg><div class="tc2"><div class="m" id="tm">25</div><div class="s" id="ts2">00</div></div></div>
+    <button class="btn btn-go" id="tb" onclick="tt()">▶开始</button>
+    <button class="btn btn-gh" onclick="rt()">↺</button>
+    <div class="sep"></div>
+    <button class="btn btn-f f0" onclick="act('food')">🍖喂食<span class="b" id="fb">3</span></button>
+    <button class="btn btn-f f1" onclick="act('drink')">💧喝水<span class="b" id="fbd">0</span></button>
+    <button class="btn btn-f f2" onclick="act('toy')">🎾玩耍<span class="b" id="fbt">0</span></button>
+    <button class="btn btn-f f3" onclick="act('house')">🏠家居<span class="b" id="fbh">0</span></button>
+    <div style="flex:1"></div>
+    <div class="inf">第<strong id="sn">1</strong>轮</div>
+    <div class="sep"></div>
+    <button class="btn btn-gh" onclick="tp('l')">🏠</button>
+    <button class="btn btn-gh" onclick="tp('r')">🛍️</button>
+  </div>
+</div>
+<div class="login-o" id="lo"><div class="login-c"><h2>🏠时饲自习室</h2><div class="su">登录后选择你的专属伙伴</div><input type="tel" id="pi" placeholder="手机号" maxlength="11"><div class="sr"><input type="text" id="ci" placeholder="验证码" maxlength="6"><button class="sms-btn" id="sb" onclick="sms()">获取验证码</button></div><button class="login-btn" id="lb" onclick="dolog()" disabled>登录 / 注册</button><div style="font-size:.65em;color:#aaa;margin-top:6px">测试模式：任意6位验证码均可登录</div></div></div>
+<div class="ps-o" id="po2" style="display:none"><div class="ps-c"><h2>🐾选择你的伙伴</h2><div class="su">选一只小动物陪你学习！</div><div id="pgc"></div><button class="ps-confirm" id="psc" onclick="cfp()" disabled>确认选择</button></div></div>
+<div id="tc2"></div><div id="nc"></div>
+
+<script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const B=[
+  {id:'longhair',sp:'cat',em:'🐱',nm:'长毛美短',qt:'喵~ 优雅永不过时，陪我一起学习吧 ✨',mf:'models/longhair.glb'},
+  {id:'ragdoll',sp:'cat',em:'🐱',nm:'布偶',qt:'喵呜~ 温柔的我，只给温柔的你 💕',mf:'models/ragdoll.glb'},
+  {id:'calico',sp:'cat',em:'🐱',nm:'三花',qt:'喵嗷~ 三色幸运星，今天也要加油哦 🍀',mf:'models/calico.glb'},
+  {id:'orange',sp:'cat',em:'🐱',nm:'橘猫',qt:'喵… 吃饱了才有力气陪你学习嘛 🍖',mf:'models/orange.glb'},
+  {id:'rblue',sp:'cat',em:'🐱',nm:'蓝猫',qt:'喵~ 安静地陪着你，专注是最高贵的优雅 🌙',mf:'models/russianblue.glb'},
+  {id:'teddy',sp:'dog',em:'🐶',nm:'泰迪',qt:'汪汪！小卷毛来啦，今天要学什么呀？🎀',mf:'models/teddy.glb'},
+  {id:'golden',sp:'dog',em:'🐶',nm:'金毛',qt:'汪！好开心见到你，我陪着你一起努力！🌟',mf:'models/golden.glb'},
+  {id:'corgi',sp:'dog',em:'🐶',nm:'柯基',qt:'汪汪~ 腿短但心大，学习路上我陪你跑！🏃',mf:'models/corgi.glb'},
+  {id:'bichon',sp:'dog',em:'🐶',nm:'比熊',qt:'汪呜~ 棉花糖在此，学习也要甜甜的 🍬',mf:'models/bichon.glb'},
+  {id:'maltese',sp:'dog',em:'🐶',nm:'马尔济斯',qt:'汪汪~ 丝滑优雅的我，陪优雅学习的你 🎀',mf:'models/maltese.glb'},
+  {id:'bcollie',sp:'dog',em:'🐶',nm:'边牧',qt:'汪！我可是智商担当，你学习我监督！🧠',mf:'models/bordercollie.glb'},
+];
+const BM=Object.fromEntries(B.map(b=>[b.id,b]));
+const CQ=['喵~ 今天的你好认真 🐾','咕噜咕噜…舒服地陪着你','喵呜~ 休息一下也可以哦','伸个懒腰…继续学习喵','呼噜呼噜…你的专注让我好安心','喵嗷~ 加油加油！','踩奶踩奶…这是幸福的仪式感'];
+const DQ=['汪！主人好棒！','摇尾巴摇尾巴~ 好开心','汪汪！学习累了吗？我陪你','汪呜~ 你是全世界最好的主人','汪汪汪！加油加油加油！','转圈圈~ 看到你认真学习好激动','汪！隔壁的猫又在偷看你'];
+
+const S={li:false,ph:'',nn:'',cpi:null,cn:200,tr:3,tsm:0,cs:0,csn:1,stk:0,ld:'',mr:[],tds:[],inv:[],pt:{br:'longhair',nm:'长毛美短',ha:70,hu:80,en:70,lv:1,lu:new Date().toISOString()},tm:'focus',trn:false,trm:25*60,trt:25*60,fc:0,_ar:25*60,_as:0,_tk:null};
+function ld(){try{const d=JSON.parse(localStorage.getItem('ss_r9'));if(d)Object.assign(S,d);S.trn=false;S.trm=S._ar||25*60}catch{}}
+function sv(){try{S._ar=S.trm;localStorage.setItem('ss_r9',JSON.stringify(S))}catch{}}
+const $=s=>document.querySelector(s);
+function tst(m){$('#tc2').innerHTML=`<div class="toast2">${m}</div>`;setTimeout(()=>$('#tc2').innerHTML='',2400)}
+function nf(m){$('#nc').innerHTML=`<div class="nf2">${m}</div>`;setTimeout(()=>$('#nc').innerHTML='',3200)}
+function cl(v,mn,mx){return Math.max(mn,Math.min(mx,v))}
+function rq(){const b=BM[S.pt?.br];return b?(b.sp==='cat'?CQ:DQ)[Math.floor(Math.random()*8)]:''}
+
+// LOGIN
+let sn=0,st=null;
+function sms(){if(sn>0)return;if(!/^1\d{10}$/.test($('#pi').value.trim())){tst('请输入正确手机号');return}sn=60;$('#sb').disabled=true;$('#sb').textContent=`${sn}s`;st=setInterval(()=>{sn--;if(sn<=0){clearInterval(st);$('#sb').disabled=false;$('#sb').textContent='获取验证码'}else $('#sb').textContent=`${sn}s`},1000);tst('已发送（任意6位数字）')}
+function dolog(){const p=$('#pi').value.trim(),c=$('#ci').value.trim();if(!/^1\d{10}$/.test(p)){tst('请输入正确手机号');return}if(c.length!==6||!/^\d{6}$/.test(c)){tst('验证码为6位数字');return}S.li=true;S.ph=p;S.nn='用户'+p.slice(-4);sv();$('#lo').style.display='none';if(!S.cpi&&!S.pt?.br)sps();else{tst('欢迎回来！🎉');loadPet()}}
+function sps(){$('#po2').style.display='flex';rpg()}
+function rpg(){const sl=S.cpi||S.pt?.br||'';$('#pgc').innerHTML=`<div class="sl2 cat">🐱 猫咪</div><div class="pg2">${B.filter(b=>b.sp==='cat').map(b=>`<div class="po2 ${sl===b.id?'sel':''}" onclick="sp('${b.id}')"><div class="em">${b.em}</div><div class="br">${b.nm}</div><div class="qt">"${b.qt}"</div></div>`).join('')}</div><div class="sl2 dog">🐶 狗狗</div><div class="pg2">${B.filter(b=>b.sp==='dog').map(b=>`<div class="po2 ${sl===b.id?'sel':''}" onclick="sp('${b.id}')"><div class="em">${b.em}</div><div class="br">${b.nm}</div><div class="qt">"${b.qt}"</div></div>`).join('')}</div>`;uc()}
+function sp(id){S.cpi=id;document.querySelectorAll('.po2').forEach(e=>e.classList.remove('sel'));document.querySelectorAll('.po2').forEach(e=>{if(e.querySelector('.br')?.textContent===BM[id]?.nm)e.classList.add('sel')});uc()}
+function uc(){$('#psc').disabled=!S.cpi}
+function cfp(){const id=S.cpi;if(!id)return;const b=BM[id];if(!S.pt||!S.pt.br)S.cn=Math.max(S.cn,200);S.pt={br:b.id,nm:b.nm,ha:70,hu:80,en:70,lv:1,lu:new Date().toISOString()};sv();$('#po2').style.display='none';tst(b.em+' '+b.nm+'！');nf(b.em+' '+b.nm+' 来了！"'+b.qt+'"');loadPet();upc();ua()}
+
+// MODEL LOADER
+let ml=false;
+function odb(){return new Promise((r,x)=>{const o=indexedDB.open('SSGLB_v3',1);o.onupgradeneeded=()=>{if(!o.result.objectStoreNames.contains('m'))o.result.createObjectStore('m')};o.onsuccess=()=>r(o.result);o.onerror=()=>x(o.error)})}
+async function cg(k,d){const db=await odb();const tx=db.transaction('m','readwrite');tx.objectStore('m').put({k,d,ts:Date.now()},k);return new Promise(r=>tx.oncomplete=r)}
+async function lg(k){const db=await odb();return new Promise((r,x)=>{const tx=db.transaction('m','readonly');const q=tx.objectStore('m').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>x(q.error)})}
+async function loadPet(){
+  if(ml)return;ml=true;const b=BM[S.pt?.br||'longhair'];
+  // Step 1: IndexedDB cache (fastest - works offline once cached)
+  try{const c=await lg(b.id);if(c&&c.d){console.log('Loading '+b.nm+' from IndexedDB');const gltf=await new GLTFLoader().loadAsync(URL.createObjectURL(new Blob([c.d],{type:'model/gltf-binary'})));setupM(gltf);ml=false;return}}catch(e){console.log('No cache for '+b.id)}
+  // Step 2: fetch from models/ folder (works on http:// servers)
+  if(window.location.protocol==='http:'||window.location.protocol==='https:'){
+    try{console.log('Fetching '+b.nm+' from '+b.mf);const r=await fetch(b.mf);if(r.ok){const d=await r.arrayBuffer();await cg(b.id,d);const gltf=await new GLTFLoader().loadAsync(URL.createObjectURL(new Blob([d],{type:'model/gltf-binary'})));setupM(gltf);ml=false;return}}catch(e){console.log('Fetch failed for '+b.id)}
+  }
+  // Step 3: Ask user to pick file from disk
+  ml=false;tst('📁 请选择「'+b.nm+'」的GLB模型文件（一次导入永久记住）');pickF(b)
+}
+function pickF(b){const i=document.createElement('input');i.type='file';i.accept='.glb,.gltf';i.onchange=async()=>{const f=i.files[0];if(!f)return;const d=await f.arrayBuffer();await cg(b.id,d);const gltf=await new GLTFLoader().loadAsync(URL.createObjectURL(new Blob([d],{type:'model/gltf-binary'})));setupM(gltf);tst('✅ 已保存！')};i.click()}
+function setupM(gltf){
+  if(pg2){scene.remove(pg2);if(mixer)mixer.stopAllAction();mixer=null}
+  pg2=gltf.scene;pg2.castShadow=true;pg2.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;if(c.material&&c.material.roughness>0.5)c.material.roughness=0.4}});
+  // Scale then position: feet firmly at y=0
+  pg2.updateMatrixWorld();
+  const b1=new T.Box3().setFromObject(pg2);
+  const sz=b1.getSize(new T.Vector3());
+  const s=1.4/sz.y; pg2.scale.setScalar(s);
+  pg2.updateMatrixWorld();
+  const b2=new T.Box3().setFromObject(pg2);
+  // Feet planted firmly at y=0 (sink 3px into ground to avoid floating illusion)
+  pg2.position.set(-(b2.max.x+b2.min.x)/2, -b2.min.y-0.01, -(b2.max.z+b2.min.z)/2);
+  scene.add(pg2);
+  const petCY=pg2.position.y+b2.max.y/2;
+  controls.target.set(pg2.position.x,petCY,pg2.position.z);
+  camera.position.set(pg2.position.x+2,petCY+0.5,pg2.position.z+3);
+  controls.update();
+  upc();
+}
+
+// THREE.JS — outdoor scene
+let scene,camera,renderer,controls,pg2=null,mixer,clock=new T.Clock();
+let at='idle',atg=null,fm=[],md=null,mh=false,placedObjects=[];
+const c3=document.getElementById('canvas3d');
+
+function i3(){
+  const w=c3.clientWidth,h=c3.clientHeight;
+  scene=new T.Scene();
+  // Sky gradient
+  const skyGeo=new T.SphereGeometry(30,32,32);
+  const skyMat=new T.ShaderMaterial({uniforms:{top:{value:new T.Color('#87CEEB')},bot:{value:new T.Color('#f0f8e8')}},vertexShader:`varying vec3 vPos;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position=p;vPos=position;}`,fragmentShader:`uniform vec3 top;uniform vec3 bot;varying vec3 vPos;void main(){float t=clamp(vPos.y/10.0+0.3,0.0,1.0);gl_FragColor=vec4(mix(bot,top,t),1.0);}`,side:T.BackSide});
+  scene.add(new T.Mesh(skyGeo,skyMat));
+
+  // Ground — visible green lawn
+  const gGeo=new T.PlaneGeometry(20,20);
+  const gMat=new T.MeshStandardMaterial({color:0x68b545,roughness:0.85});
+  const ground=new T.Mesh(gGeo,gMat);
+  ground.rotation.x=-Math.PI/2;ground.position.y=0;ground.receiveShadow=true;
+  scene.add(ground);
+
+  // Reference marker at feet position
+  const mark2=new T.Mesh(new T.RingGeometry(0.2,0.25,32),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));
+  mark2.rotation.x=-Math.PI/2;mark2.position.y=0.005;scene.add(mark2);
+
+  // Ambient + sun
+  scene.add(new T.AmbientLight(0xffffff,0.9));
+  const sun=new T.DirectionalLight(0xfffff0,1.8);sun.position.set(5,8,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.00003;sun.shadow.camera.near=0.1;sun.shadow.camera.far=40;sun.shadow.camera.left=-8;sun.shadow.camera.right=8;sun.shadow.camera.top=8;sun.shadow.camera.bottom=-2;scene.add(sun);
+  scene.add(new T.DirectionalLight(0xffffff,0.4)).position.set(-2,2,-1);
+
+  // Trees
+  for(let i=0;i<12;i++){
+    const tx=(Math.random()-0.5)*12,tz=-3-Math.random()*6;
+    if(Math.abs(tx)<2)continue;
+    const trunk=new T.Mesh(new T.CylinderGeometry(0.08,0.12,1.2,8),new T.MeshStandardMaterial({color:0x8B5E3C,roughness:0.8}));
+    trunk.position.set(tx,0.6,tz);trunk.castShadow=true;scene.add(trunk);
+    const crown=new T.Mesh(new T.SphereGeometry(0.7,0.5,0.9,12),new T.MeshStandardMaterial({color:new T.Color().setHSL(0.22+Math.random()*0.1,0.7,0.3+Math.random()*0.2)}));
+    crown.position.set(tx,1.1,tz);crown.castShadow=true;scene.add(crown);
+  }
+
+  // Flowers
+  for(let i=0;i<30;i++){
+    const fx=(Math.random()-0.5)*8,fz=(Math.random()-0.5)*4+0.5;
+    const stem=new T.Mesh(new T.CylinderGeometry(0.01,0.01,0.2,4),new T.MeshStandardMaterial({color:0x4a8a3a}));
+    stem.position.set(fx,0.1,fz);scene.add(stem);
+    const petal=new T.Mesh(new T.SphereGeometry(0.06,4,4),new T.MeshStandardMaterial({color:new T.Color().setHSL(Math.random(),0.8,0.6)}));
+    petal.position.set(fx,0.22,fz);scene.add(petal);
+  }
+
+  camera=new T.PerspectiveCamera(55,w/h,0.1,50);
+  camera.position.set(2,1.5,3.5);camera.lookAt(0,0.5,0);
+
+  renderer=new T.WebGLRenderer({antialias:true});
+  renderer.setSize(w,h);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.shadowMap.enabled=true;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+  c3.appendChild(renderer.domElement);
+
+  controls=new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;controls.dampingFactor=0.08;
+  controls.minDistance=2;controls.maxDistance=10;controls.maxPolarAngle=Math.PI/2.3;controls.minPolarAngle=0.2;
+  controls.mouseButtons={LEFT:null,MIDDLE:T.MOUSE.DOLLY,RIGHT:T.MOUSE.ROTATE};
+
+  new ResizeObserver(()=>{const w2=c3.clientWidth,h2=c3.clientHeight;if(!w2||!h2)return;camera.aspect=w2/h2;camera.updateProjectionMatrix();renderer.setSize(w2,h2)}).observe(c3);
+
+  renderer.domElement.addEventListener('pointerdown',e=>{md={x:e.clientX,y:e.clientY,time:Date.now()};mh=true;const pt=fp2(e);if(pt){atg=pt;at='walk'}renderer.domElement.setPointerCapture(e.pointerId)});
+  renderer.domElement.addEventListener('pointermove',e=>{if(!mh)return;const pt=fp2(e);if(pt)atg=pt});
+  renderer.domElement.addEventListener('pointerup',e=>{const w2=md;mh=false;if(w2){const dx=e.clientX-w2.x,dy=e.clientY-w2.y;if(Math.sqrt(dx*dx+dy*dy)<5&&Date.now()-w2.time<300)ck2(e)}md=null;renderer.domElement.releasePointerCapture(e.pointerId)});
+  renderer.domElement.addEventListener('pointerleave',()=>{mh=false});
+  renderer.domElement.addEventListener('dblclick',e=>{rx('happy');sh2();nf('💕 好开心！')});
+  animate();
+}
+
+function fp2(e){const r=renderer.domElement.getBoundingClientRect();const x=((e.clientX-r.left)/r.width)*2-1,y=-((e.clientY-r.top)/r.height)*2+1;const rc=new T.Raycaster();rc.setFromCamera(new T.Vector2(x,y),camera);const g2=new T.Plane(new T.Vector3(0,1,0),0);const pt=new T.Vector3();if(rc.ray.intersectPlane(g2,pt))return pt.clone();return null}
+function ck2(e){const r=renderer.domElement.getBoundingClientRect();const x=((e.clientX-r.left)/r.width)*2-1,y=-((e.clientY-r.top)/r.height)*2+1;const rc=new T.Raycaster();rc.setFromCamera(new T.Vector2(x,y),camera);if(pg2&&rc.intersectObject(pg2,true).length>0){rx('happy');sh2();nf(rq())}}
+function rx(r){at=r;setTimeout(()=>{at='idle'},2500)}
+function sh2(){const pos=pg2?pg2.position.clone():new T.Vector3(0,.4,0);const sp2=pos.clone().project(camera);const sx=(sp2.x*.5+.5)*c3.clientWidth,sy=(-sp2.y*.5+.5)*c3.clientHeight;for(let i=0;i<8;i++){const h=document.createElement('div');h.className='heart';h.textContent=['❤️','💕','💖','✨','😻'][~~(Math.random()*5)];h.style.left=(sx+(Math.random()-.5)*120)+'px';h.style.top=(sy-30+Math.random()*60)+'px';h.style.animationDelay=(Math.random()*.4)+'s';h.style.animationDuration=(1.2+Math.random()*1.2)+'s';document.getElementById('hud').appendChild(h);setTimeout(()=>h.remove(),2500)}}
+function dropFood(){if(S.tr<=0){tst('🍖食物不足');return}S.tr--;uf();const f2=new T.Mesh(new T.SphereGeometry(.04,12,12),new T.MeshStandardMaterial({color:0xffa940,roughness:.3,emissive:0xff8800,emissiveIntensity:.4}));const o=pg2;f2.position.set((o?o.position.x:0)+(Math.random()-.5)*1.2,.04,(o?o.position.z:0)+(Math.random()-.5)*1.0);scene.add(f2);fm.push(f2);atg=f2.position.clone();at='walk';nf(rq())}
+function eatFood(){if(!fm.length)return;const o=pg2;let ci=null,cd=Infinity;fm.forEach((f,i)=>{if(!o)return;const d=f.position.distanceTo(o.position);if(d<cd){cd=d;ci=i}});if(ci!==null&&cd<.3){scene.remove(fm[ci]);fm.splice(ci,1);S.pt.ha=cl(S.pt.ha+8,0,100);S.pt.hu=cl(S.pt.hu+12,0,100);S.pt.lu=new Date().toISOString();sv();upc();sh2();nf('🍖 好吃！'+rq())}}
+function upc(){const n=Date.now(),lu2=new Date(S.pt.lu||new Date().toISOString()).getTime(),em=(n-lu2)/60000;const ha=cl(Math.floor(S.pt.ha-em*.2),0,100),hu=cl(Math.floor(S.pt.hu-em*.5),0,100),en=cl(Math.floor(S.pt.en+em*.3),0,100);S.pt.ha=ha;S.pt.hu=hu;S.pt.en=en;const b=BM[S.pt.br]||BM['longhair'];$('#pn').innerHTML=b.em+' '+S.pt.nm+' <span style="font-size:.65em;opacity:.4">Lv.'+S.pt.lv+'</span>';$('#pq').textContent='"'+rq()+'"';$('#ph').textContent=ha;$('#phb').style.width=ha+'%';$('#pu').textContent=hu;$('#pub').style.width=hu+'%';$('#pe').textContent=en;$('#peb').style.width=en+'%';$('#pc').style.display='block'}
+setInterval(()=>{$('#pq').textContent='"'+rq()+'"'},12000);
+function ua(){const h=(S.tsm/60).toFixed(1);$('#th').textContent=h;$('#ts').textContent=S.cs;$('#tc').textContent=S.cn;$('#tl').textContent='Lv.'+(Math.floor(S.cn/500)+1);$('#sn').textContent=S.csn}
+function uf(){$('#fb').textContent=S.tr;$('#fbd').textContent=S.inv.filter(x=>x.c==='drink').length;$('#fbt').textContent=S.inv.filter(x=>x.c==='toy').length;$('#fbh').textContent=S.inv.filter(x=>x.c==='house').length}
+
+function placeInScene(item){
+  // Remove old housing objects (only keep latest 3)
+  while(placedObjects.length>=3){const old=placedObjects.shift();scene.remove(old);}
+  // Build a simple 3D object representing the item
+  const g=new T.Group();
+  const colorMap={food:0xff9944,drink:0x5599dd,toy:0xffcc44,house:0xaa66dd};
+  const color=colorMap[item.c]||0xaaaaaa;
+  const base=new T.Mesh(new T.CylinderGeometry(0.15,0.18,0.06,12),new T.MeshStandardMaterial({color,roughness:0.5}));
+  base.position.y=0.03;g.add(base);
+  const body=new T.Mesh(new T.SphereGeometry(0.12,12,8),new T.MeshStandardMaterial({color,roughness:0.5}));
+  body.position.y=0.14;g.add(body);
+  // Position near pet but not on top of it
+  const o=pg2;const bx=o?o.position.x:0,bz=o?o.position.z:0;
+  g.position.set(bx+(Math.random()-0.5)*1.5+1,0.01,bz+(Math.random()-0.5)*1.5);
+  scene.add(g);placedObjects.push(g);
+  // Pet walks to it
+  atg=g.position.clone();at='walk';
+}
+function act(cat){
+  const items=S.inv.filter(x=>x.c===cat);
+  if(!items.length){tst('背包没有物品，去商城买吧');return}
+  const item=items[0];S.inv=S.inv.filter(x=>x.id!==item.id);
+  S.pt.ha=cl(S.pt.ha+(item.e.h||0),0,100);S.pt.hu=cl(S.pt.hu+(item.e.u||0),0,100);S.pt.en=cl(S.pt.en+(item.e.e||0),0,100);S.pt.lu=new Date().toISOString();
+  placeInScene(item);
+  if(cat==='food'){S.treats++;nf('🍖 '+item.n+'！'+rq())}
+  else if(cat==='drink'){nf('💧 喝了'+item.n+'！'+rq());rx('happy');sh2()}
+  else if(cat==='toy'){rx('play');sh2();nf('🎾 玩了'+item.n+'！')}
+  else if(cat==='house'){rx('happy');sh2();nf('🏠 安放'+item.n+'~舒服！')}
+  sv();upc();ua();uf();rr();
+}
+
+function animate(){
+  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.12);
+  if(mixer)mixer.update(dt);controls.update();if(!pg2)return;const t=Date.now()*.001;
+  // No Y bouncing — pet stays firmly on ground
+  if(at==='eat')pg2.rotation.x=Math.sin(t*5)*.15;
+  else if(at==='play')pg2.rotation.z=Math.sin(t*10)*.15;
+  else if(at==='happy')pg2.rotation.z=Math.sin(t*8)*.08;
+  if(atg){const dx=atg.x-pg2.position.x,dz=atg.z-pg2.position.z,dist=Math.sqrt(dx*dx+dz*dz);
+    if(dist<.06){if(!mh){pg2.position.x=atg.x;pg2.position.z=atg.z;atg=null;if(at==='walk'){at='eat';setTimeout(()=>{at='idle';eatFood()},2500)}}else at='idle'}
+    else{const s=mh?.85:1.2;pg2.position.x+=dx/dist*s*dt;pg2.position.z+=dz/dist*s*dt;pg2.rotation.y=Math.atan2(dx,dz);at='walk'}}
+  renderer.render(scene,camera);
+}
+
+// TIMER
+const C=2*Math.PI*24;
+function utd(){const m=Math.floor(S.trm/60),s=Math.floor(S.trm%60);$('#tm').textContent=m;$('#ts2').textContent=s.toString().padStart(2,'0');$('#tfg').setAttribute('stroke-dashoffset',C*(1-(S.trm/S.trt)))}
+function tt(){S.trn?pt2():st2()}
+function st2(){if(S._ar<=0)S._ar=S.trt;S.trn=true;S._as=Date.now();$('#tb').textContent='⏸暂停';$('#tb').className='btn btn-pause';tk()}
+function pt2(){S.trn=false;clearTimeout(S._tk);S._ar=cl(S._ar-(Date.now()-S._as)/1000,0,S.trt);S.trm=Math.round(S._ar);utd();$('#tb').textContent='▶开始';$('#tb').className='btn btn-go';sv()}
+function rt(){if(S.trn)return;S._ar=S.trt;S.trm=S.trt;utd();sv()}
+function tk(){function f(){if(!S.trn)return;const rem=cl(S._ar-(Date.now()-S._as)/1000,0,S.trt);S.trm=rem;utd();if(rem<=0){td();return}S._tk=setTimeout(f,150)}f()}
+function td(){S.trn=false;clearTimeout(S._tk);S._ar=0;S.trm=0;utd();$('#tb').textContent='▶开始';$('#tb').className='btn btn-go';try{const ac=new AudioContext();[523,659,784].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+i*.18);o.stop(ac.currentTime+i*.18+.25)})}catch{}if(S.tm==='focus'){const m=Math.floor(S.trt/60);S.fc++;S.cs++;S.tsm+=m;S.csn++;if(m>=15)S.cn+=m;S.tr+=5;nf('🎉专注完成！+'+(m>=15?m:0)+'金币 +🍖×5')}else{S.tm='focus';S.trt=25*60;S._ar=S.trt;S.trm=S.trt;nf('☕休息结束')}ua();uf();sv()}
+
+// PANELS
+let lo2=false,ro=false;
+function tp(s){if(s==='l'){lo2=!lo2;$('#lp').classList.toggle('open',lo2);if(lo2)rl()}else{ro=!ro;$('#rp').classList.toggle('open',ro);if(ro)rr()}}
+let lv='rooms';
+function slv(v){lv=v;rl()}
+function rl(){const lst=$('#ll');if(lv==='rooms'){$('#lpt').textContent='🌍公共自习室';lst.innerHTML=RS.map(r=>`<div class="rc2" onclick="jr('${r._id}')"><div class="rn">${r.n}<span class="rbdg">${Math.max(0,r.c+~~(Math.random()*5-2))}/${r.m}人</span></div><div class="rd">${r.d}</div><div class="rf"><span>🎯${r.t}</span><span>👥${r.j}人</span></div></div>`).join('')}else if(lv==='my'){$('#lpt').textContent='🏠我的';lst.innerHTML=S.mr.length?S.mr.map(r=>`<div class="rc2" onclick="jm('${r._id}')"><div class="rn">${r.n}<span class="rbdg">我的</span></div><div class="rd">${r.d}</div></div>`).join(''):'<div style="text-align:center;opacity:.35;padding:30px">还没有自习室</div>'}else{$('#lpt').textContent='📋待办';lst.innerHTML=(S.tds.length?S.tds.map(t=>`<div class="todo-r"><div class="tc ${t.d?'done':''}" onclick="tgt('${t.i}')">${t.d?'✓':''}</div><span style="flex:1;${t.d?'text-decoration:line-through;opacity:.35':''}">${t.t}</span></div>`).join(''):'<div style="text-align:center;opacity:.35;padding:30px">暂无待办</div>')+'<div style="margin-top:6px;text-align:center;cursor:pointer;color:#7bab7b;font-size:.8em" onclick="atd()">＋添加</div>'}}
+let rv='shop',scc='food',SCS=[{k:'food',e:'🍖',l:'喂食'},{k:'drink',e:'💧',l:'喝水'},{k:'toy',e:'🎾',l:'玩具'},{k:'house',e:'🏠',l:'家居'}];
+function svr(v){rv=v;rr()}
+function rr(){
+  if(rv==='shop'){$('#rpt').textContent='🛍️商城';$('#scs').style.display='flex';$('#sg').style.display='grid';$('#pc2').style.display='none';$('#scs').innerHTML=SCS.map(c=>`<button class="scb ${scc===c.k?'active':''}" onclick="ssc('${c.k}')">${c.e} ${c.l}</button>`).join('');const own=S.inv.map(x=>x.id.split(':')[0]);$('#sg').innerHTML=SP.filter(i=>i.c===scc).map(i=>`<div class="si2 ${own.includes(i._id)?'owned':''}" onclick="${own.includes(i._id)?'':`by('${i._id}')`}"><div class="em">${i.e2}</div><div class="nm">${i.n}</div><div class="pr">🪙${i.p}</div></div>`).join('')}else{rp2()}
+}
+function rp2(){$('#rpt').textContent='👤我的';$('#scs').style.display='none';$('#sg').style.display='none';$('#pc2').style.display='block';const lv=Math.floor(S.cn/500)+1,exp=S.cn%500,pct=Math.round(exp/500*100);const b=BM[S.pt?.br]||BM['longhair'];$('#pc2').innerHTML=`<div class="psec"><div class="pav">${b.em}</div><div class="pnm" onclick="cnk()">${S.nn}</div><div class="plv">Lv.${lv}·${b.nm}</div><div class="lbar"><div class="lbar-f" style="width:${pct}%"></div></div><div style="font-size:.65em;opacity:.35">${exp}/500经验</div></div><button class="btn btn-go btn-sm" onclick="chp()" style="width:100%;margin-bottom:6px">🐾更换宠物</button><button class="btn btn-go btn-sm" onclick="dck()" style="width:100%;margin-bottom:6px">🎁每日签到</button><div style="display:flex;justify-content:space-around;margin:10px 0;font-size:.8em"><div style="text-align:center"><div style="font-size:1.2em;font-weight:700;color:#ffd89b">${S.tsm}</div>分钟</div><div style="text-align:center"><div style="font-size:1.2em;font-weight:700;color:#ffd89b">${S.cs}</div>次数</div><div style="text-align:center"><div style="font-size:1.2em;font-weight:700;color:#ffd89b">${S.stk}</div>连续</div></div><button class="btn btn-gh btn-sm" onclick="cnk()" style="width:100%">✏️昵称</button>`}
+function ssc(c){scc=c;rr()}
+function cnk(){const n=prompt('昵称:',S.nn);if(n&&n.trim()&&n.trim().length<=20){S.nn=n.trim();sv();rr();tst('已更新')}}
+function chp(){S.cpi=null;sps()}
+function dck(){const td3=new Date().toISOString().slice(0,10),yd=new Date(Date.now()-86400000).toISOString().slice(0,10);if(S.ld===td3){tst('今天签过了');return}let s=1;if(S.ld===yd)s=S.stk+1;let c=10;if(s>=7)c=20;else if(s>=3)c=15;S.cn+=c;S.stk=s;S.ld=td3;sv();ua();rr();nf('🎁+'+c+'金币'+(s>=3?' 连续'+s+'天🔥':''))}
+function cr(){const n=prompt('名称:','我的自习室');if(!n||!n.trim())return;S.mr.push({_id:'mr_'+Date.now().toString(36),n:n.trim(),d:'专属自习室',t:'自定义'});sv();rl();tst('创建成功')}
+function jr(id){const r=RS.find(x=>x._id===id);if(r)nf('📚进入「'+r.n+'」')}
+function jm(id){const r=S.mr.find(x=>x._id===id);if(r)nf('🏠进入「'+r.n+'」')}
+function atd(){const t=prompt('待办:');if(!t||!t.trim())return;S.tds.push({i:'t_'+Date.now().toString(36),t:t.trim(),d:false});sv();rl();tst('已添加')}
+function tgt(id){S.tds=S.tds.map(t=>t.i===id?{...t,d:!t.d}:t);sv();rl()}
+function by(id){const i=SP.find(x=>x._id===id);if(!i)return;if(S.cn<i.p){tst('金币不够');return}S.cn-=i.p;S.inv.push({id:i._id+(Date.now()%10000),c:i.c,e2:i.e2,n:i.n,e:i.e||{}});if(i.c==='food'){S.tr++}ua();uf();sv();rr();tst('🛒 买了'+i.n+'！')}
+
+window.sms=sms;window.dolog=dolog;window.sp=sp;window.cfp=cfp;window.tt=tt;window.rt=rt;window.act=act;window.tp=tp;window.slv=slv;window.svr=svr;window.ssc=ssc;window.by=by;window.cnk=cnk;window.chp=chp;window.dck=dck;window.cr=cr;window.jr=jr;window.jm=jm;window.atd=atd;window.tgt=tgt;
+
+const RS=[{_id:'p1',n:'📚24小时全天自习室',d:'任何时候都有人在',t:'综合',m:30,j:1823,c:28},{_id:'p2',n:'🎯番茄冲刺集中营',d:'25分钟专注+5分钟休息',t:'番茄',m:25,j:1456,c:18},{_id:'p3',n:'🌙夜猫子专属自习室',d:'晚上22点后学习圣地',t:'夜习',m:20,j:987,c:12},{_id:'p4',n:'☀️早起鸟晨读室',d:'早上6-9点迎接朝阳',t:'晨读',m:20,j:756,c:5},{_id:'p5',n:'💻程序员自习室',d:'代码敲起来bug退退退',t:'编程',m:25,j:2103,c:20},{_id:'p6',n:'📝考研冲刺自习室',d:'考研人考研魂上岸上岸',t:'考研',m:40,j:3201,c:35},{_id:'p7',n:'🏛️考公自习室',d:'行测申论一起刷',t:'考公',m:40,j:2890,c:30},{_id:'p8',n:'📖英语学习角',d:'单词听力阅读全方位',t:'英语',m:20,j:1234,c:8},{_id:'p9',n:'🎨自习+摸鱼放松区',d:'学累了可以闲聊放松',t:'休闲',m:35,j:4567,c:22},{_id:'p10',n:'🧘安静专注室',d:'绝对安静禁止闲聊',t:'专注',m:15,j:678,c:6},{_id:'p11',n:'🎓法考自习室',d:'法条背起来案例刷起来',t:'法考',m:30,j:1567,c:14},{_id:'p12',n:'💊医学生自习室',d:'背书背书背书！',t:'医学',m:30,j:1890,c:16},{_id:'p13',n:'🎹艺术生练习室',d:'练琴画画练声',t:'艺术',m:15,j:432,c:3},{_id:'p14',n:'🏃运动打卡自习室',d:'学1小时动5分钟',t:'运动',m:25,j:890,c:7},{_id:'p15',n:'🌸日语学习室',d:'日本語を勉強しましょう',t:'日语',m:20,j:765,c:5},{_id:'p16',n:'📊CPA/会计自习室',d:'借贷平衡分录正确',t:'会计',m:25,j:1230,c:11},{_id:'p17',n:'🍵下午茶自习室',d:'一杯茶一套题',t:'下午',m:20,j:543,c:9},{_id:'p18',n:'🌍留学生自习室',d:'时差党集合全球一起学',t:'留学',m:30,j:1678,c:15},{_id:'p19',n:'🤝互相监督自习室',d:'开摄像头互相监督',t:'监督',m:25,j:2345,c:19},{_id:'p20',n:'🧒中高考自习室',d:'中高考生专属冲名校',t:'中高考',m:40,j:5678,c:38}];
+const SP=[{_id:'cf1',c:'food',e2:'🐟',n:'三文鱼条',p:8,e:{u:20,h:5}},{_id:'cf2',c:'food',e2:'🥩',n:'鸡胸肉丁',p:10,e:{u:28}},{_id:'cf3',c:'food',e2:'🍣',n:'金枪鱼刺身',p:15,e:{u:35,h:10}},{_id:'cf4',c:'food',e2:'🦐',n:'鲜虾仁',p:12,e:{u:25,h:8}},{_id:'cf5',c:'food',e2:'🍗',n:'冻干鸡腿',p:18,e:{u:45,h:5}},{_id:'cf6',c:'food',e2:'🧀',n:'奶酪粒',p:8,e:{u:15,h:12}},{_id:'cf7',c:'food',e2:'🥫',n:'主食罐头',p:22,e:{u:50,h:10}},{_id:'df1',c:'food',e2:'🦴',n:'磨牙棒',p:8,e:{u:18,h:10}},{_id:'df2',c:'food',e2:'🥩',n:'牛肉粒',p:14,e:{u:35}},{_id:'df3',c:'food',e2:'🍖',n:'羊腿骨',p:20,e:{u:50,h:8}},{_id:'df4',c:'food',e2:'🥓',n:'鸡肉绕骨',p:12,e:{u:30,h:5}},{_id:'df5',c:'food',e2:'🦆',n:'鸭肉干',p:16,e:{u:40,h:5}},{_id:'d1',c:'drink',e2:'🥛',n:'羊奶粉',p:8,e:{u:5,e:12,h:5}},{_id:'d2',c:'drink',e2:'💧',n:'纯净水',p:5,e:{u:2,e:8}},{_id:'d3',c:'drink',e2:'🧃',n:'宠物牛奶',p:10,e:{u:8,e:10}},{_id:'d4',c:'drink',e2:'🍵',n:'猫薄荷茶',p:12,e:{e:8,h:18}},{_id:'t1',c:'toy',e2:'🪶',n:'逗猫棒',p:10,e:{h:30}},{_id:'t2',c:'toy',e2:'🧶',n:'毛线球',p:8,e:{h:18}},{_id:'t3',c:'toy',e2:'📦',n:'纸箱城堡',p:10,e:{h:32}},{_id:'t4',c:'toy',e2:'🐭',n:'电动小老鼠',p:15,e:{h:35,e:5}},{_id:'t5',c:'toy',e2:'🔔',n:'铃铛球',p:8,e:{h:16}},{_id:'t6',c:'toy',e2:'🪀',n:'猫抓板',p:12,e:{h:20,e:5}},{_id:'t7',c:'toy',e2:'🎣',n:'自动逗猫器',p:18,e:{h:32}},{_id:'t8',c:'toy',e2:'🎾',n:'网球',p:8,e:{h:20,e:5}},{_id:'t9',c:'toy',e2:'🥏',n:'飞盘',p:12,e:{h:28,e:8}},{_id:'t10',c:'toy',e2:'🦴',n:'咬咬玩具',p:10,e:{h:22}},{_id:'t11',c:'toy',e2:'🎪',n:'互动嗅闻垫',p:16,e:{h:30,e:10}},{_id:'h1',c:'house',e2:'🏠',n:'软垫猫窝',p:80,e:{h:20,e:15}},{_id:'h2',c:'house',e2:'🏰',n:'三层猫爬架',p:150,e:{h:35,e:20}},{_id:'h3',c:'house',e2:'🪟',n:'窗台观景垫',p:60,e:{h:18,e:12}},{_id:'h4',c:'house',e2:'🛏️',n:'圆形睡垫',p:70,e:{h:12,e:20}},{_id:'h5',c:'house',e2:'🎪',n:'狗帐篷窝',p:90,e:{h:25,e:10}},{_id:'h6',c:'house',e2:'🏡',n:'木质狗屋',p:120,e:{h:25,e:18}},{_id:'h7',c:'house',e2:'🪜',n:'攀爬楼梯架',p:100,e:{h:30,e:10}},{_id:'h8',c:'house',e2:'🧶',n:'S型猫抓板',p:50,e:{h:12,e:5}}];
+
+ld();i3();utd();ua();uf();upc();setInterval(upc,5000);setInterval(sv,10000);
+if(!S.li){$('#lo').style.display='flex'}else{$('#lo').style.display='none';if(!S.cpi&&!S.pt?.br)sps();else loadPet()}
+$('#pi').addEventListener('input',function(){this.value=this.value.replace(/\D/g,'').slice(0,11);$('#lb').disabled=!/^1\d{10}$/.test(this.value)||$('#ci').value.length!==6});
+$('#ci').addEventListener('input',function(){this.value=this.value.replace(/\D/g,'').slice(0,6);$('#lb').disabled=this.value.length!==6||!/^1\d{10}$/.test($('#pi').value)});
+</script>
+</body>
+</html>
